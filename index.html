@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Personaje — referencia original en visor 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#171321;color:#fff;font-family:system-ui,Arial,sans-serif}
+header{padding:15px 17px;background:#241b34;border-bottom:1px solid #57436f}
+h1{font-size:19px;margin:0}header p{margin:5px 0 0;color:#d8c9e8;font-size:13px}
+main{max-width:1000px;margin:auto;padding:12px;display:grid;gap:12px}
+#stage{height:min(76vh,760px);min-height:430px;border:1px solid #594674;border-radius:16px;overflow:hidden;background:#dcd5ef}
+canvas{display:block;width:100%;height:100%}
+.panel{background:#241b34;border:1px solid #4c3a61;border-radius:14px;padding:13px}
+.controls{display:flex;flex-wrap:wrap;gap:8px}
+button{border:0;border-radius:10px;padding:10px 13px;background:#8049d9;color:white;font-weight:700}
+button.alt{background:#463657}
+#status{font-size:12px;color:#dfd2ef;margin-top:9px}
+small{display:block;color:#cbbddd;line-height:1.5;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+ <h1>Personaje — imagen original en espacio 3D</h1>
+ <p>Se conserva la fotografía proporcionada, sin redibujar ni cambiar el diseño.</p>
+</header>
+<main>
+ <div id="stage"></div>
+ <section class="panel">
+  <div class="controls">
+   <button id="auto">Pausar movimiento</button>
+   <button class="alt" id="front">Vista frontal</button>
+   <button class="alt" id="tilt">Vista inclinada</button>
+   <button class="alt" id="reset">Restablecer</button>
+  </div>
+  <div id="status">Cargando la imagen original…</div>
+  <small>Arrastra para girar la tarjeta 3D. Usa dos dedos o la rueda para acercar. La imagen se mantiene intacta. Esta técnica crea una tarjeta 3D con la fotografía como textura; no inventa una espalda, volumen corporal ni articulaciones que no existen en la foto.</small>
+ </section>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const host=document.querySelector('#stage');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xdcd5ef);
+const camera=new THREE.PerspectiveCamera(32,1,.1,100);
+camera.position.set(0,0,7.2);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+host.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.enablePan=false;
+controls.minDistance=4.5;
+controls.maxDistance=11;
+controls.target.set(0,0,0);
+controls.minPolarAngle=Math.PI/2-0.65;
+controls.maxPolarAngle=Math.PI/2+0.65;
+
+const ambient=new THREE.AmbientLight(0xffffff,2);
+scene.add(ambient);
+const key=new THREE.DirectionalLight(0xffffff,1.2);
+key.position.set(2,4,6);scene.add(key);
+
+const loader=new THREE.TextureLoader();
+let card=null,auto=true,tilted=false;
+loader.load('./chica_original.png',texture=>{
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const aspect=1024/1536;
+ const height=5.7,width=height*aspect;
+ const geometry=new THREE.PlaneGeometry(width,height,1,1);
+ const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,toneMapped:false});
+ card=new THREE.Mesh(geometry,material);
+ scene.add(card);
+ document.querySelector('#status').textContent='Imagen original cargada sin modificaciones.';
+},undefined,()=>{
+ document.querySelector('#status').textContent='No se pudo cargar chica_original.png. Asegúrate de subir los dos archivos juntos.';
+});
+
+document.querySelector('#auto').onclick=()=>{
+ auto=!auto;
+ document.querySelector('#auto').textContent=auto?'Pausar movimiento':'Reanudar movimiento';
+};
+document.querySelector('#front').onclick=()=>{
+ if(card){card.rotation.set(0,0,0)}
+ camera.position.set(0,0,7.2);controls.target.set(0,0,0);controls.update();
+};
+document.querySelector('#tilt').onclick=()=>{
+ tilted=!tilted;
+ if(card){card.rotation.y=tilted?-.22:0;card.rotation.x=tilted?.07:0}
+};
+document.querySelector('#reset').onclick=()=>{
+ if(card)card.rotation.set(0,0,0);
+ camera.position.set(0,0,7.2);controls.target.set(0,0,0);controls.update();
+};
+function resize(){
+ const w=host.clientWidth,h=host.clientHeight;
+ renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host);resize();
+function animate(){
+ requestAnimationFrame(animate);
+ if(auto && card && !controls.dragging) card.rotation.y=Math.sin(performance.now()*.00045)*.07+(tilted?-.22:0);
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+</script>
+</body></html>
